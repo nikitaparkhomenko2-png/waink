@@ -1,0 +1,64 @@
+export const config = { maxDuration: 60 };
+
+// бесплатный тариф Google Gemini; вторая модель запасная, если у первой кончился лимит
+const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+
+const PROMPT = 'Определи машину на фото. Нужен вид спереди, чтобы весь перед было видно. Ответь только JSON: {"ok":true,"brand":"","model":"модель и поколение","price":средняя цена с пробегом в России в рублях,"outline":[[y,x], 12-20 точек по контуру машины, координаты 0-1000]} или {"ok":false,"reason":"коротко по-русски, что поправить"}.';
+
+// цена через Google Поиск; если бесплатный тариф не даст поиск, вернёт null
+async function autoru(key, car) {
+  for (const model of ['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite']) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Найди в Google на auto.ru среднюю цену ${car.brand} ${car.model} с пробегом. Ответь одной строкой: PRICE=число в рублях без пробелов. Если на auto.ru цены нет: PRICE=0` }] }],
+          tools: [{ google_search: {} }]
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+      const d = await r.json();
+      if (!r.ok) { console.error('search', model, r.status, d.error?.message); continue; }
+      const c = d.candidates[0];
+      const price = Number(c.content.parts.map(p => p.text || '').join('').match(/PRICE=(\d+)/)?.[1]);
+      const fromSite = c.groundingMetadata?.groundingChunks?.some(g => g.web?.title?.includes('auto.ru'));
+      if (price > 0 && fromSite) return price;
+    } catch (e) { console.error('search', model, e.name); }
+  }
+  return null;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).end();
+  const { image } = req.body || {};
+  if (!image) return res.status(400).json({ error: 'Нет фото' });
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) return res.status(500).json({ error: 'В Vercel нет GEMINI_API_KEY. Добавь и сделай Redeploy' });
+
+  let error = 'Скан не удался, попробуй ещё раз';
+  for (const model of MODELS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: image } }, { text: PROMPT }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        }),
+        signal: AbortSignal.timeout(18000)
+      });
+      const d = await r.json();
+      if (!r.ok) { error = `API ${r.status}: ${d.error?.message || ''}`.slice(0, 160); continue; }
+      const car = JSON.parse(d.candidates[0].content.parts.map(p => p.text || '').join(''));
+      if (!car.ok) return res.json(car);
+      const found = await autoru(key, car);
+      return res.json({
+        ok: true, source: found ? 'auto.ru' : 'оценка', brand: car.brand, model: car.model,
+        outline: car.outline?.map(([y, x]) => [x, y]),
+        price: Math.max(1, Math.round((found || car.price) / 1e5)) * 1e5
+      });
+    } catch (e) { console.error(model, e.name); }
+  }
+  res.status(500).json({ error });
+}
