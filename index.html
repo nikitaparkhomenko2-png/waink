@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>WAiNK</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+@font-face{font-family:Deco;src:url(font.ttf)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#000;color:#fff;font:22px Deco,'Arial Narrow',sans-serif;text-transform:uppercase}
+video,#shot{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+button{font:inherit;color:inherit;border:0;background:none;text-transform:inherit;cursor:pointer}
+[hidden]{display:none!important}
+#top{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:14px;padding:8px 16px;border-radius:8px;background:#1c1f28d9;z-index:3}
+#frame{position:fixed;left:8%;right:8%;top:28%;height:34%;border:2px solid #fff6;border-radius:18px}
+#line{position:absolute;left:0;right:0;height:3px;background:#b9e9f5;box-shadow:0 0 22px 6px #5ab4ee;display:none}
+.busy #line{display:block;animation:sc 1.2s ease-in-out infinite alternate}
+@keyframes sc{from{top:0}to{top:calc(100% - 3px)}}
+#hint{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 132px);text-align:center;text-shadow:0 1px 6px #000}
+#scan{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);width:92px;height:92px;border-radius:50%}
+#scan img{width:100%;display:block}
+#scan:active{transform:translateX(-50%) scale(.92)}
+.busy #scan{opacity:.5}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:75%;overflow:auto;background:#262c2e;z-index:4;padding-bottom:calc(env(safe-area-inset-bottom) + 20px);animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(100%)}}
+.head{position:relative;overflow:hidden;background:#1c1f28;padding:16px;font-size:34px;line-height:1.15}
+.head small{display:block;font-size:inherit;color:#aeb0b5}
+#mark{position:absolute;right:12px;top:-34px;font-size:190px;line-height:1;color:#fff1}
+.row{display:flex;justify-content:space-between;gap:12px;margin:0 16px;padding:24px 0 16px;border-bottom:2px solid #fff3;font-size:32px}
+.note{margin:8px 16px;font-size:16px;color:#999}
+.apple{display:block;width:calc(100% - 32px);margin:18px 16px 0;padding:16px;border-radius:99px;background:#fff;color:#000;font:600 19px -apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;text-transform:none;transition:transform .15s,background .3s,color .3s}
+.apple:active{transform:scale(.95)}
+.apple.done{background:#34c759;color:#fff}
+.close{display:block;margin:14px auto 0;color:#aaa}
+.green{color:#43e06a}
+#sum{font-size:54px;text-align:center;padding:20px}
+#frame{position:fixed;left:50%;top:44%;right:auto;width:84px;height:84px;margin:-42px;border:0}
+#frame svg{filter:drop-shadow(0 0 4px #0008)}
+.busy #frame{animation:sc .5s ease-in-out infinite alternate}
+@keyframes sc{to{transform:scale(.75)}}
+#car{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:none;padding:0;max-height:none;overflow:visible}
+#car .head,#car .row,#car .note{margin:0;background:#2a2e30e6}
+#car .head{background:#1c1f28f0;font-size:28px}
+#car .row{padding:14px 16px;font-size:28px;border:0}
+#car .note{padding:0 16px 8px}
+#car #mark{font-size:140px;top:-24px}
+#car .apple{width:100%;margin:12px 0 0;height:66px;padding:0;color:#fff;font-size:21px;border:1px solid #ffffff4d;background:linear-gradient(135deg,#fff3,#ffffff0f 50%,#fff2);-webkit-backdrop-filter:blur(8px) saturate(1.6);backdrop-filter:blur(8px) saturate(1.6);box-shadow:inset 0 1px 1px #fff6,0 8px 24px #0006;transition:transform .5s cubic-bezier(.175,.885,.32,2.2),background .3s}
+#car .apple:active{transform:scale(1.06)}
+#car .apple.done{background:#34c759cc}
+#car .close{margin:8px auto 0;text-shadow:0 1px 4px #000}
+</style>
+</head>
+<body>
+<video id="v" autoplay muted playsinline></video><canvas id="shot" hidden></canvas>
+<button id="top">Гараж</button>
+<div id="frame"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="3"><path d="M2 16V2h14M44 2h14v14M58 44v14H44M16 58H2V44"/><path stroke-width="2" d="M30 16v11M30 33v11M18 23l9 5M33 32l9 5M42 23l-9 5M27 32l-9 5"/></svg></div>
+<svg width="0" height="0" style="position:absolute"><filter id="glass" x="-50%" y="-50%" width="200%" height="200%" primitiveUnits="objectBoundingBox"><feImage id="map" x="-50%" y="-50%" width="200%" height="200%" result="map"/><feGaussianBlur in="SourceGraphic" stdDeviation="0.02" result="blur"/><feDisplacementMap in="blur" in2="map" scale="0.8" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<p id="hint">Наведи на перед машины</p>
+<button id="scan" aria-label="Сканировать"><img src="icon.png" alt=""></button>
+
+<section class="sheet" id="car" hidden>
+  <div class="head"><span id="mark"></span><small id="brand"></small><div id="model"></div></div>
+  <div class="row"><span>Sell value</span><span id="price"></span></div>
+  <p class="note" id="src"></p>
+  <button class="apple" id="take">Забрать</button>
+  <button class="close" id="skip">Закрыть</button>
+</section>
+
+<section class="sheet" id="garage" hidden>
+  <div class="head">Мой гараж</div>
+  <div id="sum" class="green"></div>
+  <div id="list"></div>
+  <button class="close" id="back">Закрыть</button>
+</section>
+
+<script>
+const $=id=>document.getElementById(id), v=$('v'), shot=$('shot');
+const money=n=>n.toLocaleString('en-US')+'₽';
+let cars=[], current, busy=false;
+try{cars=JSON.parse(localStorage.getItem('waink'))||[]}catch(e){}
+
+async function camera(){
+  try{
+    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920}},audio:false});
+    await v.play();
+  }catch(e){$('hint').textContent='Разреши доступ к камере и нажми на значок'}
+}
+camera();
+{const c=document.createElement('canvas'),n=c.width=c.height=256,g=c.getContext('2d'),m=g.createImageData(n,n);
+const bend=t=>{const u=t/(n-1)*4-2;return 128+Math.sign(u)*Math.max(0,Math.abs(u)-.6)*-90};
+for(let y=0;y<n;y++)for(let x=0;x<n;x++)m.data.set([bend(x),bend(y),128,255],(y*n+x)*4);
+g.putImageData(m,0,0);$('map').setAttribute('href',c.toDataURL());
+if(navigator.userAgentData)$('take').style.backdropFilter='url(#glass)';}
+
+function reset(msg){
+  busy=false;document.body.classList.remove('busy');shot.hidden=true;
+  $('car').hidden=true;$('hint').textContent=msg||'Наведи на перед машины';
+}
+
+$('scan').onclick=async()=>{
+  if(busy)return;
+  if(!v.videoWidth)return camera();
+  busy=true;$('garage').hidden=true;
+  const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));
+  shot.width=v.videoWidth*k;shot.height=v.videoHeight*k;
+  shot.getContext('2d').drawImage(v,0,0,shot.width,shot.height);
+  shot.hidden=false;document.body.classList.add('busy');$('hint').textContent='Сканирую…';
+  try{
+    const r=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({image:shot.toDataURL('image/jpeg',.8).split(',')[1]})});
+    const d=await r.json();
+    if(!d.ok)return reset(d.reason||d.error);
+    current=d;document.body.classList.remove('busy');$('hint').textContent='';
+    $('brand').textContent=d.brand;$('model').textContent=d.model;
+    $('mark').textContent=d.brand[0];$('price').textContent=money(d.price);
+    $('src').textContent=d.source==='auto.ru'?'Цена по данным auto.ru':'Примерная оценка';
+    $('take').textContent='Забрать';$('take').className='apple';$('take').disabled=false;
+    const g=shot.getContext('2d');
+    if(d.outline?.length>2){
+      g.beginPath();d.outline.forEach(([x,y])=>g.lineTo(x*shot.width/1000,y*shot.height/1000));g.closePath();
+      g.fillStyle='rgba(105,35,255,.45)';g.shadowColor='#8a4dff';g.shadowBlur=20;g.fill();
+    }
+    setTimeout(()=>$('car').hidden=false,450);
+  }catch(e){reset('Нет связи с сервером, попробуй ещё раз')}
+};
+
+$('take').onclick=()=>{
+  $('take').disabled=true;$('take').textContent='✓ В гараже';$('take').classList.add('done');
+  cars.unshift(current);
+  try{localStorage.setItem('waink',JSON.stringify(cars))}catch(e){}
+  navigator.vibrate?.(30);
+  setTimeout(()=>reset(),900);
+};
+$('skip').onclick=()=>reset();
+
+$('top').onclick=()=>{
+  if(busy&&$('car').hidden)return;
+  reset();
+  $('sum').textContent=money(cars.reduce((s,c)=>s+c.price,0));
+  $('list').replaceChildren(...cars.map(c=>{
+    const row=document.createElement('div');row.className='row';row.style.fontSize='22px';
+    for(const t of [c.brand+' '+c.model,money(c.price)]){const s=document.createElement('span');s.textContent=t;row.append(s)}
+    return row;
+  }));
+  $('garage').hidden=false;
+};
+$('back').onclick=()=>$('garage').hidden=true;
+</script>
+</body>
+</html>
